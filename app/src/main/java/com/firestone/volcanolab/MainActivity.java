@@ -114,6 +114,10 @@ public class MainActivity extends Activity {
         choices.addView(row);
         root.addView(choices);
 
+        TextView specimenTitle = label("岩石外观与微观质感 · 原创示意");
+        root.addView(specimenTitle);
+        root.addView(new RockSpecimenView(this), new LinearLayout.LayoutParams(-1, dp(174)));
+
         status = new TextView(this);
         status.setTextColor(Color.rgb(226, 234, 243));
         status.setTextSize(13);
@@ -244,6 +248,66 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         pausePlayback();
+    }
+
+
+    class RockSpecimenView extends View {
+        private final Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+        RockSpecimenView(Context c) { super(c); }
+        @Override protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            float w=getWidth(), h=getHeight();
+            q.setShader(new LinearGradient(0,0,0,h,Color.rgb(37,48,61),Color.rgb(15,21,30),Shader.TileMode.CLAMP));
+            c.drawRoundRect(0,0,w,h,dp(12),dp(12),q); q.setShader(null);
+            float cx=w*.50f, cy=h*.52f, rx=Math.min(w*.31f,h*.38f), ry=h*.34f;
+            int base=Color.rgb(70,75,78), hi=Color.rgb(130,135,133);
+            if ("浮岩".equals(rock)) { base=Color.rgb(185,174,151); hi=Color.rgb(235,225,202); }
+            else if ("黑曜岩".equals(rock)) { base=Color.rgb(17,22,29); hi=Color.rgb(88,100,111); }
+            else if ("流纹岩".equals(rock)) { base=Color.rgb(151,126,108); hi=Color.rgb(211,190,166); }
+            else if ("安山岩".equals(rock)) { base=Color.rgb(77,81,79); hi=Color.rgb(145,145,132); }
+            else if ("火山渣".equals(rock)) { base=Color.rgb(87,48,38); hi=Color.rgb(151,91,62); }
+            Path stone=new Path();
+            for(int i=0;i<18;i++) {
+                double a=Math.PI*2*i/18.0;
+                float wobble=.84f+(float)((i*37%11)/45.0);
+                float x=cx+(float)Math.cos(a)*rx*wobble;
+                float y=cy+(float)Math.sin(a)*ry*wobble;
+                if(i==0) stone.moveTo(x,y); else stone.lineTo(x,y);
+            }
+            stone.close();
+            q.setShader(new LinearGradient(cx-rx,cy-ry,cx+rx,cy+ry,hi,base,Shader.TileMode.CLAMP));
+            c.drawPath(stone,q); q.setShader(null);
+            q.setColor(Color.argb(65,0,0,0)); q.setStyle(Paint.Style.STROKE); q.setStrokeWidth(dp(2));
+            c.drawPath(stone,q); q.setStyle(Paint.Style.FILL);
+            if ("浮岩".equals(rock) || "火山渣".equals(rock)) {
+                for(int i=0;i<34;i++) {
+                    float x=cx+(float)Math.sin(i*12.7)*rx*.78f;
+                    float y=cy+(float)Math.cos(i*8.3)*ry*.76f;
+                    float r=dp(2)+(i%5)*dp(1.2f);
+                    q.setColor(Color.argb(100,20,20,20)); c.drawCircle(x,y,r,q);
+                    q.setColor(Color.argb(80,245,220,180)); c.drawCircle(x-r*.25f,y-r*.25f,r*.48f,q);
+                }
+            } else if ("黑曜岩".equals(rock)) {
+                q.setColor(Color.argb(150,205,220,230)); q.setStrokeWidth(dp(3));
+                c.drawArc(cx-rx*.8f,cy-ry*.55f,cx+rx*.25f,cy+ry*.35f,205,78,false,q);
+                q.setStrokeWidth(dp(1)); c.drawLine(cx-rx*.35f,cy+ry*.48f,cx+rx*.65f,cy+ry*.05f,q);
+            } else if ("流纹岩".equals(rock)) {
+                for(int i=0;i<7;i++) {
+                    q.setColor(Color.argb(95,i%2==0?240:35,i%2==0?218:35,i%2==0?184:35));
+                    q.setStrokeWidth(dp(3));
+                    c.drawLine(cx-rx*.8f,cy-ry*.55f+i*ry*.16f,cx+rx*.8f,cy-ry*.43f+i*ry*.16f,q);
+                }
+            } else {
+                for(int i=0;i<28;i++) {
+                    float x=cx+(float)Math.sin(i*4.1)*rx*.72f;
+                    float y=cy+(float)Math.cos(i*2.7)*ry*.70f;
+                    q.setColor(i%4==0?Color.rgb(205,190,158):Color.rgb(48,52,52));
+                    c.drawCircle(x,y,dp(1.5f+i%3),q);
+                }
+            }
+            q.setColor(Color.rgb(218,226,234)); q.setTextSize(dp(11));
+            c.drawText(rock+" · 纹理概念图（非实物照片）",dp(12),h-dp(12),q);
+        }
     }
 
     class VolcanoView extends View {
