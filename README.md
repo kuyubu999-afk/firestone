@@ -26,3 +26,17 @@ Photo credits and source pages:
 - Scoria: B. Domangue, "Scoria - Igneous Rock", CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Scoria_-_Igneous_Rock.jpg
 
 The app labels the photos as real specimen photographs and keeps the original generated texture illustration clearly labeled as a conceptual rendering. Display copies are resized for the app; the linked Commons file pages contain the full source and license details.
+
+
+## 岩体节理与构造图谱
+
+新增节理图谱栏目，包含柱状、板状、块状和放射状四类原创结构示意。三维示意支持手指拖动旋转与双指缩放，用于观察柱体排列、多边形截面及裂隙几何关系。当前模型为教学概念可视化，不代表具体露头的实测三维重建。
+
+柱状节理野外照片：
+- 文件：`Columnar joints.jpg`
+- 拍摄地点：Naches, Washington
+- 作者：Boomersooner6553
+- 许可：CC0 1.0 Universal（公共领域奉献）
+- 来源：https://commons.wikimedia.org/wiki/File:Columnar_joints.jpg
+
+照片在 GitHub Actions 构建时下载并打包到 APK，安装后可离线查看。板状、块状和放射状目前使用原创结构示意，后续可继续补充经核验许可的对应野外照片。
