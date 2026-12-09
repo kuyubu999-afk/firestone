@@ -19,6 +19,10 @@ public class MainActivity extends Activity {
     private Button photoSourceButton;
     private String loadedPhotoRock = "";
     private String compareRock = "浮岩";
+    private JointStructureView jointView;
+    private ImageView jointPhoto;
+    private TextView jointInfo, jointPhotoCredit;
+    private String jointType = "柱状节理";
     private SeekBar heat, gas, cooling, timeline;
     private Button playButton;
     private boolean playing = false;
@@ -201,6 +205,67 @@ public class MainActivity extends Activity {
         compareText.setBackground(compareBg);
         root.addView(compareText, new LinearLayout.LayoutParams(-1, -2));
 
+        root.addView(label("岩体节理与构造图谱"));
+        TextView jointIntro = new TextView(this);
+        jointIntro.setText("观察火山岩冷却收缩与岩体破裂形成的典型几何形态。下方三维结构为原创概念模型，可单指拖动旋转、双指缩放。");
+        jointIntro.setTextColor(Color.rgb(174, 197, 216));
+        jointIntro.setTextSize(12);
+        jointIntro.setPadding(dp(6), dp(2), dp(6), dp(8));
+        root.addView(jointIntro);
+
+        HorizontalScrollView jointChoices = new HorizontalScrollView(this);
+        LinearLayout jointChoiceRow = new LinearLayout(this);
+        String[] jointTypes = {"柱状节理", "板状节理", "块状节理", "放射状节理"};
+        for (String item : jointTypes) {
+            Button b = new Button(this);
+            b.setText(item);
+            b.setTextSize(11);
+            b.setOnClickListener(v -> {
+                jointType = item;
+                refreshJointPanel();
+            });
+            jointChoiceRow.addView(b);
+        }
+        jointChoices.addView(jointChoiceRow);
+        root.addView(jointChoices);
+
+        TextView jointPhotoTitle = label("典型野外照片 · 柱状节理实例");
+        root.addView(jointPhotoTitle);
+        jointPhoto = new ImageView(this);
+        jointPhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        jointPhoto.setBackgroundColor(Color.rgb(12, 18, 26));
+        root.addView(jointPhoto, new LinearLayout.LayoutParams(-1, dp(210)));
+        jointPhotoCredit = new TextView(this);
+        jointPhotoCredit.setTextColor(Color.rgb(174, 197, 216));
+        jointPhotoCredit.setTextSize(11);
+        jointPhotoCredit.setPadding(dp(6), dp(5), dp(6), dp(3));
+        root.addView(jointPhotoCredit);
+        Button jointSource = new Button(this);
+        jointSource.setText("查看节理照片来源与授权");
+        jointSource.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://commons.wikimedia.org/wiki/File:Columnar_joints.jpg")));
+            } catch (Exception ignored) {
+                Toast.makeText(this, "暂时无法打开照片来源页面", Toast.LENGTH_SHORT).show();
+            }
+        });
+        root.addView(jointSource, new LinearLayout.LayoutParams(-1, dp(42)));
+
+        root.addView(label("三维节理结构模型 · 可交互"));
+        jointView = new JointStructureView(this);
+        root.addView(jointView, new LinearLayout.LayoutParams(-1, dp(310)));
+        jointInfo = new TextView(this);
+        jointInfo.setTextColor(Color.rgb(226, 232, 238));
+        jointInfo.setTextSize(12);
+        jointInfo.setLineSpacing(dp(3), 1f);
+        jointInfo.setPadding(dp(12), dp(10), dp(12), dp(12));
+        android.graphics.drawable.GradientDrawable jointBg = new android.graphics.drawable.GradientDrawable();
+        jointBg.setColor(Color.rgb(34, 45, 59));
+        jointBg.setCornerRadius(dp(10));
+        jointBg.setStroke(dp(1), Color.rgb(75, 91, 108));
+        jointInfo.setBackground(jointBg);
+        root.addView(jointInfo, new LinearLayout.LayoutParams(-1, -2));
+
         heat = addSlider(root, "岩浆温度参数", 78);
         gas = addSlider(root, "挥发分含量", 45);
         cooling = addSlider(root, "冷却速率", 55);
@@ -214,6 +279,35 @@ public class MainActivity extends Activity {
 
         setContentView(scroll);
         refresh();
+        refreshJointPanel();
+    }
+
+    private void refreshJointPanel() {
+        if (jointInfo == null || jointView == null) return;
+        jointView.invalidate();
+        if ("柱状节理".equals(jointType)) {
+            jointPhoto.setVisibility(View.VISIBLE);
+            jointPhotoCredit.setText("照片：Columnar joints near Naches, Washington；作者 Boomersooner6553；CC0 1.0（公共领域奉献）。");
+            if (jointPhoto.getDrawable() == null) {
+                try (InputStream input = getAssets().open("joints/columnar-joints.jpg")) {
+                    Bitmap bitmap = BitmapFactory.decodeStream(input);
+                    if (bitmap != null) jointPhoto.setImageBitmap(bitmap);
+                } catch (Exception ignored) {
+                    jointPhotoCredit.setText("真实照片未能载入；请检查 APK 是否包含节理照片资源。");
+                }
+            }
+            jointInfo.setText("柱状节理\n常见于厚层熔岩流或浅成岩体冷却收缩过程中。裂隙向岩体内部延伸，形成近似柱体；横截面常呈五边形、六边形或不规则多边形，并非全部都是规则六边形。\n观察要点：柱体长轴方向、横截面多边形、柱间裂隙、节理间距及局部弯曲。");
+        } else {
+            jointPhoto.setVisibility(View.GONE);
+            jointPhotoCredit.setText("当前类型显示原创结构示意；本版本暂未配置对应实地照片。");
+            if ("板状节理".equals(jointType)) {
+                jointInfo.setText("板状节理\n岩体沿近似平行的裂隙面分割为板片状或层片状单元。节理面间距、倾角与岩体冷却/卸荷条件有关，需结合现场产状判断。");
+            } else if ("块状节理".equals(jointType)) {
+                jointInfo.setText("块状节理\n两组或多组节理相交，将岩体分割成块状、棱柱状或不规则多面体。块体形状取决于节理组数、交角、间距和连续性。");
+            } else {
+                jointInfo.setText("放射状节理\n裂隙从局部中心向外呈扇形或放射状展开，可见于局部冷却收缩或特定岩体构造中。实际产状可能叠加环状、弧形及其他节理组。");
+            }
+        }
     }
 
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
@@ -381,6 +475,120 @@ public class MainActivity extends Activity {
         pausePlayback();
     }
 
+
+    class JointStructureView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float rotation = -0.35f, scale = 1f, lastX, lastY, lastDistance;
+        private boolean pinching = false;
+        JointStructureView(Context c) { super(c); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        private void color(Canvas c, int col) { paint.setColor(col); paint.setStyle(Paint.Style.FILL); paint.setShader(null); }
+        private void polygon(Canvas c, float cx, float cy, float radius, int sides, float angle, int fill, int edge) {
+            Path path = new Path();
+            for (int i=0;i<sides;i++) {
+                double a = angle + Math.PI*2*i/sides;
+                float x = cx + (float)Math.cos(a)*radius;
+                float y = cy + (float)Math.sin(a)*radius;
+                if (i==0) path.moveTo(x,y); else path.lineTo(x,y);
+            }
+            path.close();
+            color(c, fill); c.drawPath(path, paint);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(1.2f)); paint.setColor(edge);
+            c.drawPath(path, paint); paint.setStyle(Paint.Style.FILL);
+        }
+        @Override protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            float w=getWidth(), h=getHeight();
+            paint.setShader(new LinearGradient(0,0,0,h,Color.rgb(37,53,70),Color.rgb(12,19,29),Shader.TileMode.CLAMP));
+            c.drawRoundRect(0,0,w,h,dp(12),dp(12),paint); paint.setShader(null);
+            c.save();
+            c.translate(w*.5f,h*.54f);
+            c.scale(scale,scale);
+            if ("柱状节理".equals(jointType)) drawColumns(c);
+            else if ("板状节理".equals(jointType)) drawPlaty(c);
+            else if ("块状节理".equals(jointType)) drawBlocky(c);
+            else drawRadial(c);
+            c.restore();
+            color(c,Color.rgb(224,233,241)); paint.setTextSize(dp(11));
+            c.drawText("拖动旋转  ·  双指缩放  ·  双击复位",dp(10),h-dp(12),paint);
+        }
+        private void drawColumns(Canvas c) {
+            int rows=4, cols=5; float r=dp(23), dx=dp(43), dy=dp(34);
+            for(int row=rows-1;row>=0;row--) for(int col=0;col<cols;col++) {
+                float x=(col-(cols-1)*.5f)*dx + (row%2)*dx*.5f;
+                float y=(row-(rows-1)*.5f)*dy;
+                float depth=(float)Math.sin(rotation)*dp(7);
+                float topY=y-dp(40)+depth;
+                float bottomY=y+dp(28);
+                float shade= (float)Math.cos(rotation);
+                int top=Color.rgb(132,139,139), side=Color.rgb(71,83,87), front=Color.rgb(96,108,109);
+                Path sidePath=new Path(); sidePath.moveTo(x-r*.82f,topY); sidePath.lineTo(x+r*.75f,topY); sidePath.lineTo(x+r*.75f,bottomY); sidePath.lineTo(x-r*.82f,bottomY); sidePath.close();
+                color(c,side); c.drawPath(sidePath,paint);
+                polygon(c,x,topY,r,6,rotation*.18f,top,Color.rgb(194,199,190));
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(1.2f)); paint.setColor(Color.rgb(35,44,49));
+                c.drawLine(x-r*.82f,topY,x-r*.82f,bottomY,paint);
+                c.drawLine(x+r*.75f,topY,x+r*.75f,bottomY,paint); paint.setStyle(Paint.Style.FILL);
+            }
+            // Hexagonal joint map inset
+            color(c,Color.rgb(14,22,31)); c.drawRoundRect(-wInset(),-dp(122),-dp(63),-dp(54),dp(6),dp(6),paint);
+            for(int y=0;y<3;y++) for(int x=0;x<3;x++) polygon(c,-wInset()+dp(14)+x*dp(17)+(y%2)*dp(8),-dp(106)+y*dp(17),dp(9),6,0,Color.rgb(112,126,126),Color.rgb(216,218,206));
+        }
+        private float wInset(){ return dp(112); }
+        private void drawPlaty(Canvas c) {
+            for(int i=5;i>=0;i--) {
+                float off=i*dp(13);
+                Path slab=new Path(); slab.moveTo(-dp(105)+off,-dp(45)+off*.25f); slab.lineTo(dp(93)+off,-dp(45)+off*.25f);
+                slab.lineTo(dp(105)+off,dp(12)+off*.25f); slab.lineTo(-dp(93)+off,dp(12)+off*.25f); slab.close();
+                color(c,Color.rgb(83+i*7,98+i*6,105+i*5)); c.drawPath(slab,paint);
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(1.4f)); paint.setColor(Color.rgb(205,196,171)); c.drawPath(slab,paint); paint.setStyle(Paint.Style.FILL);
+            }
+        }
+        private void drawBlocky(Canvas c) {
+            for(int y=0;y<3;y++) for(int x=0;x<4;x++) {
+                float px=(x-1.5f)*dp(49), py=(y-1)*dp(52);
+                float skew=(float)Math.sin(rotation+ x*.7f+y)*dp(7);
+                Path block=new Path(); block.moveTo(px-dp(20),py-dp(17)); block.lineTo(px+dp(17),py-dp(21)+skew);
+                block.lineTo(px+dp(22),py+dp(14)); block.lineTo(px-dp(14),py+dp(20)); block.close();
+                color(c,Color.rgb(91+x*8+y*4,102+x*5,103+y*6)); c.drawPath(block,paint);
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(2)); paint.setColor(Color.rgb(25,34,41)); c.drawPath(block,paint); paint.setStyle(Paint.Style.FILL);
+            }
+        }
+        private void drawRadial(Canvas c) {
+            float radius=dp(96);
+            color(c,Color.rgb(104,111,105)); c.drawCircle(0,0,dp(20),paint);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(5)); paint.setColor(Color.rgb(202,190,159));
+            for(int i=0;i<12;i++) {
+                float a=(float)(i*Math.PI/6)+rotation;
+                c.drawLine((float)Math.cos(a)*dp(18),(float)Math.sin(a)*dp(18),(float)Math.cos(a)*radius,(float)Math.sin(a)*radius,paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            for(int i=0;i<12;i++) {
+                float a=(float)(i*Math.PI/6)+rotation;
+                polygon(c,(float)Math.cos(a)*dp(65),(float)Math.sin(a)*dp(65),dp(19),5,a,Color.rgb(105,119,116),Color.rgb(213,204,177));
+            }
+        }
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_POINTER_DOWN) { pinching=true; lastDistance=distance(e); return true; }
+            if(action==MotionEvent.ACTION_MOVE) {
+                if(e.getPointerCount()>=2) {
+                    float d=distance(e); if(lastDistance>0) scale=Math.max(.65f,Math.min(1.8f,scale*d/lastDistance)); lastDistance=d; pinching=true;
+                } else if(!pinching) {
+                    rotation += (e.getX()-lastX)/dp(180);
+                }
+                lastX=e.getX(); lastY=e.getY(); invalidate(); return true;
+            }
+            if(action==MotionEvent.ACTION_DOWN) { lastX=e.getX(); lastY=e.getY(); pinching=false; return true; }
+            if(action==MotionEvent.ACTION_UP) { performClick(); pinching=false; lastDistance=0; return true; }
+            if(action==MotionEvent.ACTION_POINTER_UP) { pinching=false; lastDistance=0; return true; }
+            return true;
+        }
+        private float distance(MotionEvent e) {
+            if(e.getPointerCount()<2) return 0;
+            float dx=e.getX(0)-e.getX(1), dy=e.getY(0)-e.getY(1);
+            return (float)Math.sqrt(dx*dx+dy*dy);
+        }
+        @Override public boolean performClick() { super.performClick(); return true; }
+    }
 
     class RockSpecimenView extends View {
         private final Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
