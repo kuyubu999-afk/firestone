@@ -1,3 +1,6 @@
+import java.io.File
+import java.net.URL
+
 plugins {
     id("com.android.application")
 }
@@ -15,8 +18,6 @@ android {
     }
 }
 
-import java.io.File
-import java.net.URL
 
 // Download openly licensed specimen photographs during CI build and package them
 // into the APK assets so the gallery works offline after installation.
