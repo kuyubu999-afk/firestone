@@ -31,7 +31,8 @@ tasks.register("downloadRockPhotos") {
             "obsidian.jpg" to "https://commons.wikimedia.org/wiki/Special:FilePath/Obsidian_stone.jpg?width=1200",
             "rhyolite.jpg" to "https://commons.wikimedia.org/wiki/Special:FilePath/Rhyolite_Sample.jpg?width=1200",
             "andesite.jpg" to "https://commons.wikimedia.org/wiki/Special:FilePath/Andesite.jpg?width=1200",
-            "scoria.jpg" to "https://commons.wikimedia.org/wiki/Special:FilePath/Scoria_-_Igneous_Rock.jpg?width=1200"
+            "scoria.jpg" to "https://commons.wikimedia.org/wiki/Special:FilePath/Scoria_-_Igneous_Rock.jpg?width=1200",
+            "columnar-joints.jpg" to "https://commons.wikimedia.org/wiki/Special:FilePath/Columnar%20joints.jpg?width=1200"
         )
         val targetDir = rockPhotoDir.asFile
         targetDir.mkdirs()
