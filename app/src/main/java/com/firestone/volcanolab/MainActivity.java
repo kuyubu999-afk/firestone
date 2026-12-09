@@ -2,6 +2,7 @@ package com.firestone.volcanolab;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
@@ -10,69 +11,156 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private VolcanoView volcanoView;
-    private TextView status;
-    private SeekBar heat, gas, cooling;
+    private TextView status, metrics, stageText;
+    private SeekBar heat, gas, cooling, timeline;
+    private Button playButton;
+    private boolean playing = false;
+    private int progress = 42;
+    private final Handler handler = new Handler();
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            if (!playing) return;
+            progress = (progress + 1) % 101;
+            if (timeline != null) timeline.setProgress(progress);
+            refresh();
+            handler.postDelayed(this, 90);
+        }
+    };
     private String rock = "玄武岩";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(20, 25, 34));
-        getWindow().setNavigationBarColor(Color.rgb(20, 25, 34));
+        getWindow().setStatusBarColor(Color.rgb(17, 24, 34));
+        getWindow().setNavigationBarColor(Color.rgb(17, 24, 34));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(20, 25, 34));
+        root.setPadding(12, 8, 12, 16);
+        root.setBackgroundColor(Color.rgb(20, 27, 38));
+        scroll.addView(root);
+
         TextView title = new TextView(this);
-        title.setText("VOLCANO LAB  ·  火山成岩实验室");
+        title.setText("VOLCANO LAB  |  火山成岩实验室");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(20);
-        title.setPadding(18, 18, 12, 12);
+        title.setTextSize(21);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setPadding(6, 12, 6, 3);
         root.addView(title);
 
-        volcanoView = new VolcanoView(this);
-        root.addView(volcanoView, new LinearLayout.LayoutParams(-1, 0, 1));
+        TextView subtitle = new TextView(this);
+        subtitle.setText("喷发过程 · 岩浆演化 · 火山岩结构观察");
+        subtitle.setTextColor(Color.rgb(155, 177, 198));
+        subtitle.setTextSize(12);
+        subtitle.setPadding(6, 0, 6, 10);
+        root.addView(subtitle);
 
+        volcanoView = new VolcanoView(this);
+        LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, dp(360));
+        root.addView(volcanoView, vp);
+
+        stageText = new TextView(this);
+        stageText.setTextColor(Color.rgb(255, 202, 132));
+        stageText.setTextSize(14);
+        stageText.setTypeface(null, Typeface.BOLD);
+        stageText.setPadding(6, 10, 6, 2);
+        root.addView(stageText);
+
+        LinearLayout playback = new LinearLayout(this);
+        playback.setGravity(Gravity.CENTER_VERTICAL);
+        playButton = new Button(this);
+        playButton.setText("▶ 播放喷发过程");
+        playButton.setOnClickListener(v -> togglePlayback());
+        playback.addView(playButton, new LinearLayout.LayoutParams(0, dp(48), 1));
+        Button restart = new Button(this);
+        restart.setText("↺ 重置");
+        restart.setOnClickListener(v -> {
+            pausePlayback();
+            progress = 0;
+            timeline.setProgress(0);
+            refresh();
+        });
+        playback.addView(restart, new LinearLayout.LayoutParams(0, dp(48), 1));
+        root.addView(playback);
+
+        TextView timeLabel = label("模拟过程进度");
+        root.addView(timeLabel);
+        timeline = new SeekBar(this);
+        timeline.setMax(100);
+        timeline.setProgress(progress);
+        timeline.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int p, boolean user) {
+                progress = p;
+                refresh();
+            }
+            public void onStartTrackingTouch(SeekBar s) { pausePlayback(); }
+            public void onStopTrackingTouch(SeekBar s) {}
+        });
+        root.addView(timeline);
+
+        TextView rockTitle = label("典型火山岩类型");
+        root.addView(rockTitle);
         HorizontalScrollView choices = new HorizontalScrollView(this);
         LinearLayout row = new LinearLayout(this);
-        row.setPadding(8, 8, 8, 8);
         String[] rocks = {"玄武岩", "浮岩", "黑曜岩", "流纹岩", "安山岩", "火山渣"};
         for (String item : rocks) {
             Button b = new Button(this);
             b.setText(item);
-            b.setTextSize(12);
-            b.setOnClickListener(v -> { rock = item; volcanoView.invalidate(); updateStatus(); });
+            b.setTextSize(11);
+            b.setOnClickListener(v -> { rock = item; refresh(); });
             row.addView(b);
         }
         choices.addView(row);
         root.addView(choices);
 
         status = new TextView(this);
-        status.setTextColor(Color.rgb(220, 228, 238));
+        status.setTextColor(Color.rgb(226, 234, 243));
         status.setTextSize(13);
-        status.setPadding(16, 8, 16, 8);
+        status.setPadding(6, 8, 6, 4);
         root.addView(status);
 
-        heat = addSlider(root, "岩浆温度", 0, 100, 78);
-        gas = addSlider(root, "挥发分含量", 0, 100, 45);
-        cooling = addSlider(root, "冷却速率", 0, 100, 55);
+        metrics = new TextView(this);
+        metrics.setTextColor(Color.rgb(174, 197, 216));
+        metrics.setTextSize(12);
+        metrics.setPadding(6, 2, 6, 10);
+        root.addView(metrics);
 
-        Button reset = new Button(this);
-        reset.setText("重置模拟参数");
-        reset.setOnClickListener(v -> {
-            heat.setProgress(78); gas.setProgress(45); cooling.setProgress(55);
-            volcanoView.invalidate(); updateStatus();
-        });
-        root.addView(reset);
-        setContentView(root);
-        updateStatus();
+        heat = addSlider(root, "岩浆温度参数", 78);
+        gas = addSlider(root, "挥发分含量", 45);
+        cooling = addSlider(root, "冷却速率", 55);
+
+        TextView note = new TextView(this);
+        note.setText("科学说明：当前为参数驱动的教学概念模型。孔隙率、晶粒尺度等为模型估算/示意指标，不代表真实样品检测值，也不是经验证的流体动力学或结晶数值求解结果。");
+        note.setTextColor(Color.rgb(145, 161, 177));
+        note.setTextSize(11);
+        note.setPadding(6, 12, 6, 4);
+        root.addView(note);
+
+        setContentView(scroll);
+        refresh();
     }
 
-    private SeekBar addSlider(LinearLayout root, String label, int min, int max, int value) {
+    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private TextView label(String value) {
         TextView t = new TextView(this);
-        t.setTextColor(Color.LTGRAY); t.setText(label); t.setPadding(16, 2, 8, 0);
+        t.setText(value);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(14);
+        t.setTypeface(null, Typeface.BOLD);
+        t.setPadding(6, 10, 6, 2);
+        return t;
+    }
+
+    private SeekBar addSlider(LinearLayout root, String name, int value) {
+        TextView t = label(name);
         root.addView(t);
-        SeekBar s = new SeekBar(this); s.setMax(max); s.setProgress(value);
+        SeekBar s = new SeekBar(this);
+        s.setMax(100);
+        s.setProgress(value);
         s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar b, int p, boolean u) { volcanoView.invalidate(); updateStatus(); }
+            public void onProgressChanged(SeekBar b, int p, boolean user) { refresh(); }
             public void onStartTrackingTouch(SeekBar b) {}
             public void onStopTrackingTouch(SeekBar b) {}
         });
@@ -80,76 +168,190 @@ public class MainActivity extends Activity {
         return s;
     }
 
-    private void updateStatus() {
-        if (status == null || heat == null) return;
-        int h=heat.getProgress(), g=gas.getProgress(), c=cooling.getProgress();
-        String texture;
-        if ("浮岩".equals(rock)) texture = "高孔隙泡沫状结构（示意）";
-        else if ("黑曜岩".equals(rock)) texture = "玻璃质结构（示意）";
-        else if ("流纹岩".equals(rock)) texture = "流纹构造与斑状结构（示意）";
-        else if ("安山岩".equals(rock)) texture = "斑状结构（示意）";
-        else if ("火山渣".equals(rock)) texture = "不规则气孔结构（示意）";
-        else texture = "微晶/隐晶质结构，可伴气孔（示意）";
-        status.setText(String.format(Locale.CHINA,
-            "%s  |  温度参数 %d%%  ·  挥发分 %d%%  ·  冷却速率 %d%%\n结构观察：%s",
-            rock,h,g,c,texture));
+    private void togglePlayback() {
+        playing = !playing;
+        if (playing) {
+            playButton.setText("Ⅱ 暂停模拟");
+            handler.post(ticker);
+        } else {
+            pausePlayback();
+        }
+    }
+
+    private void pausePlayback() {
+        playing = false;
+        handler.removeCallbacks(ticker);
+        if (playButton != null) playButton.setText("▶ 继续模拟");
+    }
+
+    private void refresh() {
+        if (volcanoView == null || heat == null || gas == null || cooling == null) return;
+        int h = heat.getProgress(), g = gas.getProgress(), c = cooling.getProgress();
+        String stage = progress < 18 ? "阶段 1：岩浆房蓄积与升温"
+                : progress < 42 ? "阶段 2：岩浆沿通道上升"
+                : progress < 68 ? "阶段 3：喷发与熔岩释放"
+                : progress < 86 ? "阶段 4：熔岩流动、脱气与降温"
+                : "阶段 5：冷却结晶与岩石固结";
+        stageText.setText(stage + "   |   " + progress + "%");
+        String texture = textureName();
+        status.setText("当前样本：" + rock + "   ·   典型结构：" + texture);
+        int porosity = estimatedPorosity(g);
+        int grain = Math.max(1, (100 - c) * (h + 20) / 120);
+        String poreText = "模型孔隙倾向：" + porosity + "%（估算）";
+        String grainText = "相对晶粒尺度指数：" + grain + "（示意）";
+        String gasText = g > 70 ? "脱气倾向：较强" : g > 35 ? "脱气倾向：中等" : "脱气倾向：较弱";
+        metrics.setText(poreText + "    |    " + grainText + "\n" + gasText + "    |    冷却参数：" + c + "%");
+        volcanoView.invalidate();
+    }
+
+    private int estimatedPorosity(int g) {
+        int base = "浮岩".equals(rock) ? 55 : "火山渣".equals(rock) ? 38 : "黑曜岩".equals(rock) ? 2 : 12;
+        return Math.min(85, Math.max(1, base + (g - 45) / 3));
+    }
+
+    private String textureName() {
+        if ("浮岩".equals(rock)) return "泡沫状、高孔隙玻璃质";
+        if ("黑曜岩".equals(rock)) return "火山玻璃质、贝壳状断口";
+        if ("流纹岩".equals(rock)) return "流纹构造、常见斑状结构";
+        if ("安山岩".equals(rock)) return "斑状结构、斜长石斑晶";
+        if ("火山渣".equals(rock)) return "不规则气孔、粗糙多孔";
+        return "隐晶质/微晶质，可见气孔或杏仁构造";
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        pausePlayback();
     }
 
     class VolcanoView extends View {
-        Paint p = new Paint(3);
-        float phase = 0;
-        VolcanoView(Context c) { super(c); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        VolcanoView(Context c) { super(c); }
+        private void fill(Paint paint, int color) { paint.setStyle(Paint.Style.FILL); paint.setColor(color); paint.setShader(null); }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            float w=getWidth(), h=getHeight();
-            canvas.drawColor(Color.rgb(12,18,27));
-            p.setShader(new LinearGradient(0,0,0,h,Color.rgb(27,39,52),Color.rgb(9,13,20),Shader.TileMode.CLAMP));
-            canvas.drawRect(0,0,w,h,p); p.setShader(null);
-            float ground=h*.70f;
-            p.setColor(Color.rgb(77,65,58));
-            Path land=new Path(); land.moveTo(0,ground); land.lineTo(w*.18f,ground*.94f);
-            land.lineTo(w*.36f,ground*.35f); land.lineTo(w*.48f,ground*.25f);
-            land.lineTo(w*.61f,ground*.43f); land.lineTo(w*.78f,ground*.98f);
-            land.lineTo(w,ground); land.lineTo(w,h); land.lineTo(0,h); land.close();
-            canvas.drawPath(land,p);
-            p.setColor(Color.rgb(35,28,27)); canvas.drawOval(w*.34f,ground*.19f,w*.62f,ground*.39f,p);
-            p.setColor(Color.rgb(255,111,35)); canvas.drawOval(w*.405f,ground*.25f,w*.56f,ground*.34f,p);
-            p.setColor(Color.rgb(110,47,35)); canvas.drawRoundRect(w*.43f,ground*.31f,w*.53f,h*.83f,18,18,p);
-            p.setColor(Color.rgb(255,93,26)); canvas.drawRoundRect(w*.455f,ground*.33f,w*.505f,h*.82f,12,12,p);
-            p.setColor(Color.rgb(255,151,47)); canvas.drawOval(w*.35f,h*.79f,w*.65f,h*.94f,p);
-            p.setColor(Color.WHITE); p.setTextSize(15);
-            canvas.drawText("地表喷发与地下岩浆系统 · 概念示意",18,26,p);
-            p.setTextSize(12); p.setColor(Color.LTGRAY);
-            canvas.drawText("岩浆房",w*.66f,h*.89f,p);
-            canvas.drawText("火山通道",w*.54f,h*.57f,p);
-            drawRockTexture(canvas,w,h);
-        }
-        void drawRockTexture(Canvas c,float w,float h) {
-            p.setColor(Color.rgb(255,190,105));
+            float w = getWidth(), h = getHeight();
+            canvas.drawColor(Color.rgb(10, 16, 25));
+            p.setShader(new LinearGradient(0, 0, 0, h, Color.rgb(29, 48, 65), Color.rgb(9, 14, 22), Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, p);
+            p.setShader(null);
+
+            float ground = h * .59f;
+            fill(p, Color.rgb(82, 72, 65));
+            Path land = new Path();
+            land.moveTo(0, ground);
+            land.lineTo(w*.18f, ground*.98f);
+            land.lineTo(w*.34f, ground*.46f);
+            land.lineTo(w*.46f, ground*.30f);
+            land.lineTo(w*.55f, ground*.34f);
+            land.lineTo(w*.69f, ground*.90f);
+            land.lineTo(w, ground);
+            land.lineTo(w, h);
+            land.lineTo(0, h);
+            land.close();
+            canvas.drawPath(land, p);
+
+            // magma chamber and conduit
+            fill(p, Color.rgb(87, 42, 34));
+            canvas.drawOval(w*.30f, h*.76f, w*.70f, h*.96f, p);
+            fill(p, Color.rgb(244, 83, 28));
+            canvas.drawOval(w*.34f, h*.79f, w*.66f, h*.93f, p);
+            fill(p, Color.rgb(105, 47, 36));
+            canvas.drawRoundRect(w*.445f, h*.39f, w*.555f, h*.83f, 18, 18, p);
+            fill(p, Color.rgb(255, 103, 30));
+            canvas.drawRoundRect(w*.468f, h*.41f, w*.532f, h*.83f, 12, 12, p);
+
+            // lava at the vent expands as eruption progresses
+            float eruption = Math.max(0, Math.min(1, (progress - 35) / 32f));
+            fill(p, Color.rgb(255, 111, 30));
+            canvas.drawOval(w*(.43f - .15f*eruption), h*.285f,
+                    w*(.57f + .15f*eruption), h*.34f, p);
+
+            // animated plume and ejecta: deterministic positions, progress-driven
+            if (progress >= 38 && progress < 88) {
+                for (int i = 0; i < 16; i++) {
+                    float seed = i * 17.31f;
+                    float x = w*.5f + (float)Math.sin(seed + progress*.13f) * (10 + i*2.2f);
+                    float y = h*.30f - ((progress*2.3f + i*23) % (h*.25f));
+                    float r = 2.5f + (i % 4);
+                    fill(p, i % 3 == 0 ? Color.rgb(255, 211, 123) : Color.rgb(255, 119, 48));
+                    canvas.drawCircle(x, y, r, p);
+                }
+                p.setColor(Color.argb(90, 190, 190, 185));
+                for (int i=0;i<5;i++) {
+                    float x=w*.5f+(i-2)*19+(float)Math.sin(progress*.06f+i)*8;
+                    float y=h*.20f-i*17;
+                    canvas.drawCircle(x,y,13+i*3,p);
+                }
+            }
+
+            // cooling lava flow becomes visible late in the sequence
+            if (progress > 58) {
+                float cool = (progress - 58) / 42f;
+                p.setColor(Color.rgb(105, 47, 35));
+                Path flow = new Path();
+                flow.moveTo(w*.47f, ground*.98f);
+                flow.quadTo(w*.30f, ground*1.08f, w*.08f, ground*1.12f);
+                flow.lineTo(w*.04f, ground*1.18f);
+                flow.quadTo(w*.34f, ground*1.14f, w*.50f, ground*1.05f);
+                flow.close();
+                canvas.drawPath(flow, p);
+                p.setColor(Color.rgb(255, (int)(105 + 70*cool), 35));
+                canvas.drawOval(w*.10f, ground*1.08f, w*.47f, ground*1.13f, p);
+            }
+
+            p.setColor(Color.WHITE);
             p.setTextSize(13);
-            String label = "微观结构预览：" + rock;
-            c.drawText(label,18,h-20,p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f);
-            p.setColor(Color.rgb(226,154,100));
-            float cx=w*.82f, cy=h*.34f, r=Math.min(w,h)*.105f;
-            c.drawCircle(cx,cy,r,p);
+            canvas.drawText("火山剖面 · 概念过程模型", 12, 20, p);
+            p.setTextSize(11);
+            p.setColor(Color.rgb(220, 228, 236));
+            canvas.drawText("火山口", w*.58f, h*.27f, p);
+            canvas.drawText("岩浆通道", w*.57f, h*.54f, p);
+            canvas.drawText("岩浆房", w*.70f, h*.88f, p);
+
+            drawMicroTexture(canvas, w, h);
+        }
+
+        private void drawMicroTexture(Canvas canvas, float w, float h) {
+            float cx = w*.82f, cy = h*.47f, r = Math.min(w,h)*.105f;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.5f);
+            p.setColor(Color.rgb(232, 179, 126));
+            canvas.drawCircle(cx, cy, r, p);
             p.setStyle(Paint.Style.FILL);
             if ("浮岩".equals(rock) || "火山渣".equals(rock)) {
-                p.setColor(Color.rgb(225,205,177));
-                for(int i=0;i<9;i++) {
-                    double a=i*2.399;
-                    float x=cx+(float)Math.cos(a)*r*.62f;
-                    float y=cy+(float)Math.sin(a)*r*.62f;
-                    c.drawCircle(x,y,r*(.10f+(i%3)*.035f),p);
+                p.setColor(Color.rgb(226, 207, 176));
+                for (int i=0;i<13;i++) {
+                    double a = i*2.399;
+                    float x = cx + (float)Math.cos(a)*r*(.18f + (i%4)*.17f);
+                    float y = cy + (float)Math.sin(a)*r*(.18f + (i%4)*.17f);
+                    float pore = r*(.07f + (gas.getProgress()/100f)*.10f);
+                    canvas.drawCircle(x,y,pore*(.65f+(i%3)*.2f),p);
                 }
             } else if ("黑曜岩".equals(rock)) {
-                p.setColor(Color.rgb(35,39,47));
-                c.drawCircle(cx,cy,r*.78f,p);
-                p.setColor(Color.rgb(135,151,164));
-                c.drawArc(cx-r*.65f,cy-r*.4f,cx+r*.5f,cy+r*.45f,205,95,false,p);
+                p.setColor(Color.rgb(31, 37, 46));
+                canvas.drawCircle(cx,cy,r*.82f,p);
+                p.setColor(Color.rgb(143, 159, 173));
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2);
+                canvas.drawArc(cx-r*.65f,cy-r*.42f,cx+r*.48f,cy+r*.44f,205,95,false,p);
+                p.setStyle(Paint.Style.FILL);
+            } else if ("流纹岩".equals(rock)) {
+                for(int i=0;i<5;i++) {
+                    p.setColor(i%2==0?Color.rgb(190,157,127):Color.rgb(105,92,84));
+                    p.setStrokeWidth(3);
+                    canvas.drawLine(cx-r*.75f,cy-r*.55f+i*r*.28f,cx+r*.72f,cy-r*.40f+i*r*.28f,p);
+                }
+                p.setColor(Color.rgb(225,205,166));
+                canvas.drawCircle(cx-r*.22f,cy-r*.12f,r*.16f,p);
+                canvas.drawCircle(cx+r*.28f,cy+r*.22f,r*.11f,p);
             } else {
-                p.setColor(Color.rgb(180,164,132));
-                for(int i=0;i<6;i++) c.drawCircle(cx+(i%3-1)*r*.38f,cy+(i/3-1)*r*.42f,r*.13f,p);
+                p.setColor(Color.rgb(185, 171, 143));
+                int count = 5 + cooling.getProgress()/12;
+                for(int i=0;i<count;i++) {
+                    float x=cx+(float)Math.sin(i*2.1)*r*.58f;
+                    float y=cy+(float)Math.cos(i*1.7)*r*.58f;
+                    canvas.drawCircle(x,y,r*(.07f + (100-cooling.getProgress())/900f),p);
+                }
             }
         }
     }
