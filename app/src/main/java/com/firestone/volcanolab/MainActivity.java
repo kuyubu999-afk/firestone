@@ -7,11 +7,17 @@ import android.graphics.*;
 import android.view.*;
 import android.widget.*;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import java.io.InputStream;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
     private VolcanoView volcanoView;
-    private TextView status, metrics, stageText, rockProfile, compareText;
+    private TextView status, metrics, stageText, rockProfile, compareText, photoCredit;
+    private ImageView rockPhoto;
+    private Button photoSourceButton;
+    private String loadedPhotoRock = "";
     private String compareRock = "浮岩";
     private SeekBar heat, gas, cooling, timeline;
     private Button playButton;
@@ -115,8 +121,33 @@ public class MainActivity extends Activity {
         choices.addView(row);
         root.addView(choices);
 
-        TextView specimenTitle = label("岩石外观与微观质感 · 原创示意");
+        TextView specimenTitle = label("真实岩石标本照片");
         root.addView(specimenTitle);
+        rockPhoto = new ImageView(this);
+        rockPhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        rockPhoto.setBackgroundColor(Color.rgb(12, 18, 26));
+        rockPhoto.setContentDescription("当前火山岩真实标本照片");
+        root.addView(rockPhoto, new LinearLayout.LayoutParams(-1, dp(220)));
+
+        photoCredit = new TextView(this);
+        photoCredit.setTextColor(Color.rgb(174, 197, 216));
+        photoCredit.setTextSize(11);
+        photoCredit.setPadding(dp(6), dp(6), dp(6), dp(2));
+        root.addView(photoCredit);
+
+        photoSourceButton = new Button(this);
+        photoSourceButton.setText("查看照片来源与授权");
+        photoSourceButton.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(photoSourceUrl())));
+            } catch (Exception ignored) {
+                Toast.makeText(this, "暂时无法打开照片来源页面", Toast.LENGTH_SHORT).show();
+            }
+        });
+        root.addView(photoSourceButton, new LinearLayout.LayoutParams(-1, dp(44)));
+
+        TextView conceptTitle = label("内部结构纹理模拟 · 程序生成示意（非实物照片）");
+        root.addView(conceptTitle);
         root.addView(new RockSpecimenView(this), new LinearLayout.LayoutParams(-1, dp(174)));
 
         status = new TextView(this);
@@ -238,6 +269,7 @@ public class MainActivity extends Activity {
                 : "阶段 5：冷却结晶与岩石固结";
         stageText.setText(stage + "   |   " + progress + "%");
         String texture = textureName();
+        updateRockPhoto();
         status.setText("当前样本：" + rock + "   ·   典型结构：" + texture);
         int porosity = estimatedPorosity(g);
         int grain = Math.max(1, (100 - c) * (h + 20) / 120);
@@ -246,6 +278,53 @@ public class MainActivity extends Activity {
         String gasText = g > 70 ? "脱气倾向：较强" : g > 35 ? "脱气倾向：中等" : "脱气倾向：较弱";
         metrics.setText(poreText + "    |    " + grainText + "\n" + gasText + "    |    冷却参数：" + c + "%");
         volcanoView.invalidate();
+    }
+
+    private void updateRockPhoto() {
+        if (rockPhoto == null || rock.equals(loadedPhotoRock)) return;
+        String file = photoAssetName();
+        try (InputStream input = getAssets().open("rocks/" + file)) {
+            Bitmap bitmap = BitmapFactory.decodeStream(input);
+            if (bitmap != null) {
+                rockPhoto.setImageBitmap(bitmap);
+                rockPhoto.setContentDescription(rock + "真实标本照片");
+                photoCredit.setText(photoCreditText());
+                loadedPhotoRock = rock;
+            } else {
+                rockPhoto.setImageDrawable(null);
+                photoCredit.setText("照片暂不可用；下方为程序生成的结构示意图。");
+            }
+        } catch (Exception e) {
+            rockPhoto.setImageDrawable(null);
+            photoCredit.setText("照片资源未能载入；请检查本次 APK 构建是否包含标本照片。");
+        }
+    }
+
+    private String photoAssetName() {
+        if ("浮岩".equals(rock)) return "pumice.jpg";
+        if ("黑曜岩".equals(rock)) return "obsidian.jpg";
+        if ("流纹岩".equals(rock)) return "rhyolite.jpg";
+        if ("安山岩".equals(rock)) return "andesite.jpg";
+        if ("火山渣".equals(rock)) return "scoria.jpg";
+        return "basalt.jpg";
+    }
+
+    private String photoCreditText() {
+        if ("浮岩".equals(rock)) return "标本：美国加利福尼亚州 Mono County；摄影：Mike Davis / GeoDIL；CC0 1.0。";
+        if ("黑曜岩".equals(rock)) return "标本照片：Obsidian stone；作者：Ziongarage；CC0 1.0。";
+        if ("流纹岩".equals(rock)) return "标本照片：Rhyolite Sample；作者：Natalie Winsor；CC BY-SA 4.0。";
+        if ("安山岩".equals(rock)) return "标本照片：Andesite 手标本近照；作者：Andrea R Bair；CC BY-SA 4.0。";
+        if ("火山渣".equals(rock)) return "标本：美国 Idaho 州 Martin；作者：B. Domangue；CC BY-SA 4.0。";
+        return "标本照片：Lotterberg basalt；作者：Tecty；CC BY-SA 3.0。";
+    }
+
+    private String photoSourceUrl() {
+        if ("浮岩".equals(rock)) return "https://commons.wikimedia.org/wiki/File:Pumice_(GeoDIL_number_-_415).jpg";
+        if ("黑曜岩".equals(rock)) return "https://commons.wikimedia.org/wiki/File:Obsidian_stone.jpg";
+        if ("流纹岩".equals(rock)) return "https://commons.wikimedia.org/wiki/File:Rhyolite_Sample.jpg";
+        if ("安山岩".equals(rock)) return "https://commons.wikimedia.org/wiki/File:Andesite.jpg";
+        if ("火山渣".equals(rock)) return "https://commons.wikimedia.org/wiki/File:Scoria_-_Igneous_Rock.jpg";
+        return "https://commons.wikimedia.org/wiki/File:Lotterberg_basalt.jpg";
     }
 
     private String rockProfileText() {
