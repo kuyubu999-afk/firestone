@@ -11,7 +11,8 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private VolcanoView volcanoView;
-    private TextView status, metrics, stageText, rockProfile;
+    private TextView status, metrics, stageText, rockProfile, compareText;
+    private String compareRock = "浮岩";
     private SeekBar heat, gas, cooling, timeline;
     private Button playButton;
     private boolean playing = false;
@@ -144,6 +145,31 @@ public class MainActivity extends Activity {
         rockProfile.setBackground(profileBg);
         root.addView(rockProfile, new LinearLayout.LayoutParams(-1, -2));
 
+        root.addView(label("岩石对照分析"));
+        Spinner comparePicker = new Spinner(this);
+        String[] compareOptions = {"玄武岩", "浮岩", "黑曜岩", "流纹岩", "安山岩", "火山渣"};
+        ArrayAdapter<String> compareAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, compareOptions);
+        compareAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        comparePicker.setAdapter(compareAdapter);
+        comparePicker.setSelection(1);
+        comparePicker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                compareRock = compareOptions[position];
+                if (compareText != null) compareText.setText(comparisonText());
+            }
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+        root.addView(comparePicker, new LinearLayout.LayoutParams(-1, dp(48)));
+        compareText = new TextView(this);
+        compareText.setTextColor(Color.rgb(218, 228, 238));
+        compareText.setTextSize(12);
+        compareText.setPadding(dp(12), dp(10), dp(12), dp(12));
+        android.graphics.drawable.GradientDrawable compareBg = new android.graphics.drawable.GradientDrawable();
+        compareBg.setColor(Color.rgb(29, 39, 52));
+        compareBg.setCornerRadius(dp(10));
+        compareText.setBackground(compareBg);
+        root.addView(compareText, new LinearLayout.LayoutParams(-1, -2));
+
         heat = addSlider(root, "岩浆温度参数", 78);
         gas = addSlider(root, "挥发分含量", 45);
         cooling = addSlider(root, "冷却速率", 55);
@@ -223,12 +249,38 @@ public class MainActivity extends Activity {
     }
 
     private String rockProfileText() {
-        if ("玄武岩".equals(rock)) return "外观与结构：通常深灰至黑色，细粒或隐晶质；常见气孔、杏仁构造，厚层熔岩流可形成柱状节理。\\n\\n野外辨识：颜色偏深、整体致密，斑晶可能为橄榄石或辉石；气孔大小和多少变化很大。\\n\\n典型分布：夏威夷盾状火山、冰岛裂隙喷发区、中国峨眉山大火成岩省等。\\n\\n形成提示：多与低黏度玄武质熔岩流有关；具体矿物组成和构造仍需薄片或实验分析确认。";
-        if ("浮岩".equals(rock)) return "外观与结构：浅灰、米白或淡褐色，泡沫状玻璃质结构，孔洞密集，常有极低体积密度。\\n\\n野外辨识：孔隙丰富、质轻，孔壁多为玻璃质；并非所有浅色多孔火山岩都是浮岩。\\n\\n典型分布：意大利利帕里群岛、希腊圣托里尼，以及世界各地富硅质爆炸式喷发沉积区。\\n\\n形成提示：富挥发分岩浆快速减压，气泡大量膨胀并被淬冷保存。";
-        if ("黑曜岩".equals(rock)) return "外观与结构：黑色或深褐色，玻璃光泽明显，常见贝壳状断口；可见流纹、条带或少量晶体。\\n\\n野外辨识：断口锐利且呈弧形贝壳状，整体玻璃质；风化表面可能失去光泽。\\n\\n典型分布：美国黄石火山地区、墨西哥中部火山带、土耳其及亚美尼亚部分火山地带。\\n\\n形成提示：富硅熔岩快速冷却，晶体来不及充分生长而形成天然火山玻璃。";
-        if ("流纹岩".equals(rock)) return "外观与结构：常见浅灰、粉红、淡褐色；细粒基质中可含石英、长石斑晶，常见流纹构造。\\n\\n野外辨识：观察浅色基调、石英/长石斑晶及熔岩流动形成的条带；与凝灰岩等需结合结构区分。\\n\\n典型分布：美国黄石地区、新西兰陶波火山带、意大利及其他大陆弧和大陆内部硅质火山区。\\n\\n形成提示：富硅、黏度较高的岩浆，常形成穹丘、熔岩流或爆发碎屑沉积。";
-        if ("安山岩".equals(rock)) return "外观与结构：中性火山岩，灰色至暗灰色常见；斑状结构较典型，斑晶常见斜长石，也可含辉石或角闪石。\\n\\n野外辨识：留意浅色长石斑晶与较暗细粒基质的对比；仅凭颜色不能可靠定名。\\n\\n典型分布：安第斯山脉、日本岛弧、印度尼西亚及环太平洋火山带。\\n\\n形成提示：常见于俯冲带相关火山作用，岩浆演化程度和含水条件差异较大。";
-        return "外观与结构：通常暗红、褐色或黑色，表面粗糙，含较多不规则气孔；常呈火山渣锥或熔渣状堆积。\\n\\n野外辨识：多孔但孔洞通常较浮岩粗大、不规则，常见氧化形成的红褐色表面。\\n\\n典型分布：夏威夷火山渣锥、墨西哥帕里库廷火山及全球玄武质/安山质火山渣锥。\\n\\n形成提示：富气泡熔岩喷出后破碎、飞溅并快速冷却，形成多孔火山碎屑。";
+        if ("玄武岩".equals(rock)) return "外观与结构：通常深灰至黑色，细粒或隐晶质；常见气孔、杏仁构造，厚层熔岩流可形成柱状节理。\n\n野外辨识：颜色偏深、整体致密，斑晶可能为橄榄石或辉石；气孔大小和多少变化很大。\n\n典型分布：夏威夷盾状火山、冰岛裂隙喷发区、中国峨眉山大火成岩省等。\n\n形成提示：多与低黏度玄武质熔岩流有关；具体矿物组成和构造仍需薄片或实验分析确认。";
+        if ("浮岩".equals(rock)) return "外观与结构：浅灰、米白或淡褐色，泡沫状玻璃质结构，孔洞密集，常有极低体积密度。\n\n野外辨识：孔隙丰富、质轻，孔壁多为玻璃质；并非所有浅色多孔火山岩都是浮岩。\n\n典型分布：意大利利帕里群岛、希腊圣托里尼，以及世界各地富硅质爆炸式喷发沉积区。\n\n形成提示：富挥发分岩浆快速减压，气泡大量膨胀并被淬冷保存。";
+        if ("黑曜岩".equals(rock)) return "外观与结构：黑色或深褐色，玻璃光泽明显，常见贝壳状断口；可见流纹、条带或少量晶体。\n\n野外辨识：断口锐利且呈弧形贝壳状，整体玻璃质；风化表面可能失去光泽。\n\n典型分布：美国黄石火山地区、墨西哥中部火山带、土耳其及亚美尼亚部分火山地带。\n\n形成提示：富硅熔岩快速冷却，晶体来不及充分生长而形成天然火山玻璃。";
+        if ("流纹岩".equals(rock)) return "外观与结构：常见浅灰、粉红、淡褐色；细粒基质中可含石英、长石斑晶，常见流纹构造。\n\n野外辨识：观察浅色基调、石英/长石斑晶及熔岩流动形成的条带；与凝灰岩等需结合结构区分。\n\n典型分布：美国黄石地区、新西兰陶波火山带、意大利及其他大陆弧和大陆内部硅质火山区。\n\n形成提示：富硅、黏度较高的岩浆，常形成穹丘、熔岩流或爆发碎屑沉积。";
+        if ("安山岩".equals(rock)) return "外观与结构：中性火山岩，灰色至暗灰色常见；斑状结构较典型，斑晶常见斜长石，也可含辉石或角闪石。\n\n野外辨识：留意浅色长石斑晶与较暗细粒基质的对比；仅凭颜色不能可靠定名。\n\n典型分布：安第斯山脉、日本岛弧、印度尼西亚及环太平洋火山带。\n\n形成提示：常见于俯冲带相关火山作用，岩浆演化程度和含水条件差异较大。";
+        return "外观与结构：通常暗红、褐色或黑色，表面粗糙，含较多不规则气孔；常呈火山渣锥或熔渣状堆积。\n\n野外辨识：多孔但孔洞通常较浮岩粗大、不规则，常见氧化形成的红褐色表面。\n\n典型分布：夏威夷火山渣锥、墨西哥帕里库廷火山及全球玄武质/安山质火山渣锥。\n\n形成提示：富气泡熔岩喷出后破碎、飞溅并快速冷却，形成多孔火山碎屑。";
+    }
+
+    private String comparisonText() {
+        if (rock.equals(compareRock)) return "当前样本与对照样本相同。请选择另一种岩石，比较结构、成因与产地。";
+        return "当前样本：" + rock + "\n对照样本：" + compareRock + "\n\n" +
+                "结构差异：" + textureFor(rock) + "；对照为" + textureFor(compareRock) + "。\n" +
+                "成因差异：" + originFor(rock) + "；对照为" + originFor(compareRock) + "。\n" +
+                "辨识提醒：颜色和单一外观特征不能独立定名，应综合观察颗粒、气孔、玻璃质、斑晶及产状；必要时结合薄片、矿物学或地球化学分析。";
+    }
+
+    private String textureFor(String name) {
+        if ("浮岩".equals(name)) return "密集细小气孔、泡沫状玻璃质";
+        if ("黑曜岩".equals(name)) return "玻璃质、贝壳状断口";
+        if ("流纹岩".equals(name)) return "细粒基质、石英/长石斑晶及流纹";
+        if ("安山岩".equals(name)) return "常见斜长石斑晶与细粒基质";
+        if ("火山渣".equals(name)) return "粗大不规则气孔、粗糙熔渣状";
+        return "细粒至隐晶质，局部气孔或杏仁构造";
+    }
+
+    private String originFor(String name) {
+        if ("浮岩".equals(name)) return "富气泡的富硅岩浆快速减压淬冷";
+        if ("黑曜岩".equals(name)) return "富硅熔岩快速冷却形成天然火山玻璃";
+        if ("流纹岩".equals(name)) return "富硅、高黏度岩浆喷出或浅部侵位";
+        if ("安山岩".equals(name)) return "常见于俯冲带岩浆作用";
+        if ("火山渣".equals(name)) return "富气泡熔岩飞溅、破碎并快速固结";
+        return "低硅、相对低黏度玄武质熔岩喷出冷却";
     }
 
     private int estimatedPorosity(int g) {
